@@ -1426,9 +1426,9 @@ function openLang(){
     <p class="hint">${t('ctryHint')}</p>
     ${window.ZV_FB?`<h3 style="margin-top:22px">📱 ${t('gTitle')}</h3>
     <div class="panel" style="padding:4px 14px">
-      <div class="row" style="padding:10px 0"><div class="mid"><b>${t('gmLbl')}</b><small>${t('gmDesc')}</small></div></div>
-      <div class="pinrow" style="margin-bottom:10px"><button class="btn pri" data-gmon style="padding:10px">${settings.gmOn?t('gmOnLbl')+' · '+t('gmCheckBtn'):t('gmOnBtn')}</button>${settings.gmOn?`<button class="btn ghost" data-gmoff style="padding:10px">${t('gmOffBtn')}</button>`:''}</div>
-      <div class="row" style="padding:10px 0;border-top:1px solid var(--line)"><div class="mid"><b>${t('calLbl')}</b><small>${t('calDesc')}</small></div></div>
+      ${gmAllowed()?`<div class="row" style="padding:10px 0"><div class="mid"><b>${t('gmLbl')}</b><small>${t('gmDesc')}</small></div></div>
+      <div class="pinrow" style="margin-bottom:10px"><button class="btn pri" data-gmon style="padding:10px">${settings.gmOn?t('gmOnLbl')+' · '+t('gmCheckBtn'):t('gmOnBtn')}</button>${settings.gmOn?`<button class="btn ghost" data-gmoff style="padding:10px">${t('gmOffBtn')}</button>`:''}</div>`:''}
+      <div class="row" style="padding:10px 0;${gmAllowed()?'border-top:1px solid var(--line)':''}"><div class="mid"><b>${t('calLbl')}</b><small>${t('calDesc')}</small></div></div>
       <div class="pinrow" style="margin-bottom:10px"><button class="btn ghost" data-calsync style="padding:10px" ${calBusy?'disabled':''}>${calBusy?t('calBusy'):settings.calSynced?t('calOk',settings.calCount||settings.bills.length):t('calBtn')}</button></div>
       <div class="row" style="padding:10px 0;border-top:1px solid var(--line)"><div class="mid"><b>${t('nLbl')}</b><small>${t('nDesc')}</small></div></div>
       <div class="pinrow" style="margin-bottom:12px">${settings.notifOn&&('Notification' in window)&&Notification.permission==='granted'?`<button class="btn pri" data-ntest style="padding:10px">${t('nOnTest')}</button><button class="btn ghost" data-noff style="padding:10px">${t('gmOffBtn')}</button>`:`<button class="btn ghost" data-notif style="padding:10px">${t('nBtn')}</button>`}</div>
@@ -1896,6 +1896,9 @@ async function checkMeezan(){
   }catch(e){}
 }
 /* Web / app version: Google token with extra scopes */
+/* Gmail bank alerts need Google's restricted-scope verification. Until then only these Gmail accounts (test users) see the feature. */
+const GM_ALLOW=['muhammadmuzamil721@gmail.com'];
+function gmAllowed(){ try{ const u=window.firebase&&firebase.auth&&firebase.auth().currentUser; return !!(u&&u.email&&GM_ALLOW.includes(String(u.email).toLowerCase())); }catch(e){ return false; } }
 const GS_GMAIL='https://www.googleapis.com/auth/gmail.readonly', GS_CAL='https://www.googleapis.com/auth/calendar.events';
 function gTokGet(scopes){ try{ const o=JSON.parse(localStorage.getItem('zv:gtok')||'null'); if(o&&o.uid===(Store.uid||'')&&o.exp>Date.now()+60000&&scopes.every(s=>(o.scopes||[]).includes(s))) return o.tok; }catch(e){} return null; }
 async function gTokEnsure(scopes,interactive){
@@ -1911,7 +1914,7 @@ async function gTokEnsure(scopes,interactive){
 }
 async function gFetch(url,tok,opts){ const r=await fetch(url,{...(opts||{}),headers:{Authorization:'Bearer '+tok,'Content-Type':'application/json',...((opts&&opts.headers)||{})}}); if(r.status===401){ try{ localStorage.removeItem('zv:gtok'); }catch(e){} throw Object.assign(new Error('auth'),{code:401}); } if(!r.ok){ let m=''; try{ m=(await r.json()).error.message; }catch(e){} throw Object.assign(new Error(m||('HTTP '+r.status)),{code:r.status}); } return r.status===204?null:r.json(); }
 async function gmScanWeb(interactive){
-  if(gmBusy) return; gmBusy=true;
+  if(gmBusy||!gmAllowed()) return; gmBusy=true;
   try{
     const tok=await gTokEnsure([GS_GMAIL],interactive); if(!tok){ gmBusy=false; render(); return; }
     if(!settings.gmOn||!settings.gmSince) { settings={...settings,gmOn:true,gmSince:settings.gmSince||(Date.now()-3*86400000)}; saveSettings(); }
@@ -1943,7 +1946,7 @@ function gmBannerHTML(){
   return '';
 }
 let gmTapHidden=false;
-function gmNeedsTap(){ return !gmTapHidden&&!!(window.ZV_FB&&settings.gmOn&&!gTokGet([GS_GMAIL])&&!gmBusy); }
+function gmNeedsTap(){ return gmAllowed()&&!gmTapHidden&&!!(window.ZV_FB&&settings.gmOn&&!gTokGet([GS_GMAIL])&&!gmBusy); }
 function mzHTML(){
   let h=mzPending.map(m=>`<div class="alert mz" role="status"><div class="ico" style="background:transparent">🏦</div><div class="mid"><b>${esc(t('mzTitle',m.bank||'Meezan',fmt(m.amt),dayName(m.date)))}</b>${m.from?`<small>${esc(t('mzFrom',m.from))}</small>`:''}</div><button class="paybtn" data-mzskip="${esc(m.id)}" aria-label="Dismiss">✕</button><button class="paybtn" data-mzadd="${esc(m.id)}">${t('mzAdd')}</button></div>`).join('');
   if(gmNeedsTap()) h+=`<div class="alert mz" role="status"><div class="ico" style="background:transparent">📧</div><div class="mid"><b>${esc(t('gmCheck'))}</b><small>${esc(t('gmCheckSub'))}</small></div><button class="paybtn axbtn" data-gmhide aria-label="Dismiss">✕</button><button class="paybtn" data-gmscan>${t('gmCheckBtn')}</button></div>`;
@@ -2413,7 +2416,8 @@ function loginHTML(busy){
   return `<div class="lin">${logo?`<img src="${logo.getAttribute('src')}" alt="Zenvora">`:''}<h1>${esc(t('brand'))}</h1><div class="tg">YOUR MONEY. YOUR CONTROL.</div><div class="tg2">PERSONAL FINANCE MANAGEMENT</div><div class="tg3">SMART FINANCE, BETTER LIFE</div><p class="sb">${esc(t('lgSub'))}</p>
     <div class="ft"><div>☁️ ${esc(t('lgF1'))}</div><div>📊 ${esc(t('lgF2'))}</div><div>🔒 ${esc(t('lgF3'))}</div></div>
     <button class="gbtn" id="gLogin" ${busy?'disabled':''}><i>G</i>${esc(busy==='load'?t('lgLoad'):busy?t('lgWait'):t('lgBtn'))}</button>
-    <p class="tm">${esc(t('lgTerms'))}</p></div>`;
+    <p class="tm">${esc(t('lgTerms'))}</p>
+    <p class="tm" style="margin-top:6px"><a href="home.html" style="color:inherit">About</a> · <a href="privacy.html" style="color:inherit">Privacy Policy</a> · <a href="terms.html" style="color:inherit">Terms of Service</a></p></div>`;
 }
 function showLogin(busy){ const el=$('#login'); el.innerHTML=loginHTML(busy); el.hidden=false; const b=$('#gLogin'); if(b&&!busy) b.onclick=doLogin; }
 function hideLogin(){ const el=$('#login'); el.hidden=true; el.innerHTML=''; }
