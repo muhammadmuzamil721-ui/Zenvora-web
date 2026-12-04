@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.ms.zenvora",
+      "sha256_cert_fingerprints": [
+        "6C:3F:7E:96:4D:38:2F:C9:1C:FA:E6:7B:BF:6F:03:00:A5:93:36:72:9F:DD:14:B4:1C:CF:48:97:79:0A:F3:FB"
+      ]
+    }
+  }
+]
