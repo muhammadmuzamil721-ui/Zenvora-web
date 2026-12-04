@@ -1081,13 +1081,13 @@ const GC={
 };
 const G_GUESS=[[/atta|flour|maida|آٹا/,'🌾'],[/chawal|rice|چاول/,'🍚'],[/cheeni|sugar|namak|salt|چینی|نمک/,'🧂'],[/oil|tel|تیل/,'🫗'],[/ghee|butter|makhan|گھی/,'🧈'],[/doodh|milk|دودھ/,'🥛'],[/dahi|yog|دہی/,'🥣'],[/and|egg|انڈ/,'🥚'],[/daal|dal|lentil|chana|دال/,'🫘'],[/chai|tea|چائے/,'🍵'],[/coffee|nescafe|کافی/,'☕'],[/sabun|soap|صابن/,'🧼'],[/shampoo|lotion|cream|شیمپو/,'🧴'],[/powder|surf|detergent/,'🧺'],[/biscuit|cookie|بسکٹ/,'🍪'],[/bread|roti|bun|روٹی/,'🍞'],[/chicken|murgh|مرغ/,'🍗'],[/gosht|beef|mutton|meat|گوشت/,'🥩'],[/fish|machli|مچھلی/,'🐟'],[/sabzi|veg|aloo|potato|piyaz|onion|tamatar|tomato|سبزی|آلو|پیاز|ٹماٹر/,'🥬'],[/fruit|phal|apple|seb|kela|banana|orange|پھل/,'🍎'],[/masala|mirch|chil|spice|haldi|مرچ|مصالح/,'🌶️'],[/juice|drink|cola|pepsi|sprite|جوس/,'🧃'],[/water|pani|پانی/,'💧'],[/tissue|paper|ٹشو/,'🧻'],[/diaper|pamper/,'🍼'],[/paste|brush|ٹوتھ/,'🪥']];
 const gGuess=n=>{ const s=String(n||'').toLowerCase(); const g=G_GUESS.find(([r])=>r.test(s)); return g?g[1]:'🛒'; };
-let groc={items:{},list:[],monthly:['atta','chawal','cheeni','oil','doodh','daal','chai'],auto:''}, gTab='list', unsubG=null;
-function watchGroc(){ if(unsubG) unsubG(); unsubG=Store.watch('groc',(d,meta,err)=>{ if(err) return; if(d) groc={items:d.items||{},list:Array.isArray(d.list)?d.list:[],monthly:Array.isArray(d.monthly)?d.monthly:groc.monthly,auto:d.auto||'',acct:d.acct||''}; gAutoMonthly(); if(tab==='groc') render(); }); }
-const saveGroc=()=>Store.save('groc',groc);
+let groc={items:{},list:[],monthly:['atta','chawal','cheeni','oil','doodh','daal','chai'],auto:''}, gTab='list', unsubG=null, grocLoaded=false;
+function watchGroc(){ if(unsubG) unsubG(); unsubG=Store.watch('groc',(d,meta,err)=>{ if(err) return; grocLoaded=true; if(d) groc={items:d.items||{},list:Array.isArray(d.list)?d.list:[],monthly:Array.isArray(d.monthly)?d.monthly:groc.monthly,auto:d.auto||'',acct:d.acct||''}; gAutoMonthly(); if(tab==='groc') render(); }); }
+const saveGroc=()=>{ if(grocLoaded) Store.save('groc',groc); };
 const gName=(k,fb)=>{ const c=GC[k]; if(c) return c[3][lang]||c[3].en; const it=groc.items[k]; return (it&&it.n)||fb||k; };
 const gUnit=(k,fb)=>{ const it=groc.items[k]; return (it&&it.u)||(GC[k]&&GC[k][1])||fb||''; };
 const gIc=k=>{ const it=groc.items[k]; if(it&&it.img) return `<img src="${esc(it.img)}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">`; return (GC[k]&&GC[k][0])||(it&&it.ic)||'🛒'; };
-const gNameHTML=k=>{ const n=gName(k); return /[\u0600-\u06FF]/.test(n)&&!RTL()?`<span dir="rtl">${esc(n)}</span>`:esc(n); };
+const gNameHTML=(k,fb)=>{ const n=gName(k,fb); return /[\u0600-\u06FF]/.test(n)&&!RTL()?`<span dir="rtl">${esc(n)}</span>`:esc(n); };
 function gAllNames(k){ const c=GC[k]; const a=c?Object.values(c[3]):[]; const it=groc.items[k]; if(it&&it.n) a.push(it.n); return a.map(x=>String(x).toLowerCase()); }
 function gFind(name){ const n=String(name||'').trim().toLowerCase(); if(!n) return ''; const keys=[...Object.keys(GC),...Object.keys(groc.items)]; return keys.find(k=>gAllNames(k).includes(n))||''; }
 const gTxs=m=>((m&&Array.isArray(m.tx))?m.tx:[]).filter(x=>x&&x.groc&&Array.isArray(x.items));
@@ -1101,11 +1101,12 @@ function gHistory(k){ const ks=Object.keys(savDocs).filter(d=>d.startsWith('m-')
 const gMon=mk=>{ const [y,m]=mk.split('-'); return MONTHS[lang][+m-1].slice(0,3); };
 function gChg(k,now){ const l=gLast(k,cur); if(!l) return `<span class="gchg">${esc(t('gNew'))}</span>`; const d=now-l.v; if(!d) return `<span class="gchg">${esc(t('gSame'))}</span>`; return `<span class="gchg ${d>0?'up':'dn'}">${d>0?'▲':'▼'} ${fmt(Math.abs(d))}</span>`; }
 function gBoughtRows(){ const out=[]; gTxs(month).forEach(x=>x.items.forEach((i,idx)=>out.push({x,i,idx}))); return out; }
-function gAutoMonthly(){ const realCur=now.getFullYear()+'-'+pad(now.getMonth()+1); if(!monthLoaded||cur!==realCur||groc.auto===realCur||!Store.uid&&Store.mode==='cloud') return;
+function gRepair(){ if(!grocLoaded||!monthLoaded) return; let ch=0; gTxs(month).forEach(x=>(x.items||[]).forEach(i=>{ if(i&&i.k&&!GC[i.k]&&!groc.items[i.k]&&i.n&&i.n!==i.k){ groc.items[i.k]={n:i.n,u:i.u||'1 pc',ic:gGuess(i.n)}; ch=1; } })); if(ch) saveGroc(); }
+function gAutoMonthly(){ const realCur=now.getFullYear()+'-'+pad(now.getMonth()+1); if(!grocLoaded||!monthLoaded||cur!==realCur||groc.auto===realCur||!Store.uid&&Store.mode==='cloud') return;
   let added=0; groc.monthly.forEach(k=>{ if(!groc.list.some(l=>l.k===k)&&!gBoughtRows().some(r=>r.i.k===k)){ let q=GC[k]?GC[k][2]:1; const pm=gMonthDoc(gPrevKey(realCur)); gTxs(pm).forEach(x=>x.items.forEach(i=>{ if(i.k===k) q=+i.q||q; })); groc.list.push({k,q,auto:1}); added++; } });
   groc.auto=realCur; saveGroc(); }
 function grocHTML(){
-  gAutoMonthly();
+  gRepair(); gAutoMonthly();
   const pk=gPrevKey(cur), last=gTotal(pk), thisM=gTotal(cur), diff=thisM-last, rows=gBoughtRows();
   const est=groc.list.reduce((a,l)=>{ const p=gLastAny(l.k); return a+(p?p.v*(+l.q||1):0); },0);
   let h=`<h2 class="gh">${esc(t('tGroc'))}</h2>
@@ -1116,7 +1117,7 @@ function grocHTML(){
   <div class="gqa"><button data-g="add"><span>➕</span>${esc(t('gAdd'))}</button>${sampleFn?`<button data-g="scan"><span>📷</span>${esc(t('gScan'))}</button>`:''}<button data-g="export"><span>📤</span>${esc(t('gExport'))}</button></div>
   <div class="seg" role="group" style="margin:14px 0 10px"><button data-g="tlist" aria-pressed="${gTab==='list'}">${esc(t('gListN',groc.list.length))}</button><button data-g="tbought" aria-pressed="${gTab==='bought'}">${esc(t('gBoughtN',rows.length))}</button></div>`;
   if(gTab==='bought'){
-    h+=`<div class="card glist">${rows.map(({x,i,idx})=>{ const l=gLast(i.k,cur); return `<button class="row" data-g="hist" data-gt="${esc(x.id)}" data-gi="${idx}"><div class="ico gico">${gIc(i.k)}</div><div class="mid"><b>${gNameHTML(i.k)}</b><small>${+i.q>1?esc(i.q)+' × ':''}${esc(i.u||gUnit(i.k))}</small></div><div class="gpr"><b>${fmt(i.p*(+i.q||1))}</b><small>${+i.q>1?esc(t('gEach',fmt(i.p)))+' · ':''}${l?esc(t('gLastP',fmt(l.v),gMon(l.m))):'—'}</small>${gChg(i.k,+i.p)}</div></button>`; }).join('')||`<p class="empty">${esc(t('gEmptyBought'))}</p>`}</div>`;
+    h+=`<div class="card glist">${rows.map(({x,i,idx})=>{ const l=gLast(i.k,cur); return `<button class="row" data-g="hist" data-gt="${esc(x.id)}" data-gi="${idx}"><div class="ico gico">${gIc(i.k)}</div><div class="mid"><b>${gNameHTML(i.k,i.n)}</b><small>${+i.q>1?esc(i.q)+' × ':''}${esc(i.u||gUnit(i.k))}</small></div><div class="gpr"><b>${fmt(i.p*(+i.q||1))}</b><small>${+i.q>1?esc(t('gEach',fmt(i.p)))+' · ':''}${l?esc(t('gLastP',fmt(l.v),gMon(l.m))):'—'}</small>${gChg(i.k,+i.p)}</div></button>`; }).join('')||`<p class="empty">${esc(t('gEmptyBought'))}</p>`}</div>`;
   } else {
     h+=`<div class="gbar"><button class="btn ghost" data-g="monthly">🔁 ${esc(t('gMonthly',groc.monthly.length))}</button></div>
     <div class="card glist">${groc.list.map((l,i)=>{ const p=gLastAny(l.k); return `<button class="row" data-g="buy" data-gl="${i}"><div class="ico gico">${gIc(l.k)}</div><div class="mid"><b>${gNameHTML(l.k)}</b><small>${+l.q>1?esc(l.q)+' × ':''}${esc(gUnit(l.k))}${l.auto?' · 🔁 '+esc(t('gMonthlyTag')):''}</small></div><div class="gpr">${p?`<b>~${fmt(p.v*(+l.q||1))}</b><small>${esc(t('gLastP',fmt(p.v),gMon(p.m)))}</small>`:`<small>${esc(t('gNoPrice'))}</small>`}</div></button>`; }).join('')||`<p class="empty">${esc(t('gEmptyList'))}</p>`}</div>
@@ -1213,7 +1214,7 @@ function gHistSheet(txId,idx){
 }
 function gDaySheet(x){
   openSheet(`<h3>🛒 ${esc(t('gEntry'))} · ${esc(dayName(x.date))}</h3><p class="gnote">${esc(t('gPaid'))}: ${esc(acctLabel(x))}</p>
-   <div class="card glist">${x.items.map((i,idx)=>`<div class="row"><div class="ico gico">${gIc(i.k)}</div><div class="mid"><b>${gNameHTML(i.k)}</b><small>${+i.q>1?esc(i.q)+' × ':''}${esc(i.u||gUnit(i.k))}</small></div><div class="gpr"><b>${fmt(i.p*(+i.q||1))}</b></div></div>`).join('')}</div>
+   <div class="card glist">${x.items.map((i,idx)=>`<div class="row"><div class="ico gico">${gIc(i.k)}</div><div class="mid"><b>${gNameHTML(i.k,i.n)}</b><small>${+i.q>1?esc(i.q)+' × ':''}${esc(i.u||gUnit(i.k))}</small></div><div class="gpr"><b>${fmt(i.p*(+i.q||1))}</b></div></div>`).join('')}</div>
    <div class="gfoot"><span>${esc(t('gTotal'))}</span><b>${fmt(x.amt)}</b></div><button class="btn pri full" data-gopen>${esc(t('gOpen'))}</button>`,root=>{
     const h=e=>{ const b=e.target.closest('button'); if(b&&b.hasAttribute('data-gopen')){ closeSheet(); gTab='bought'; goMain('groc'); } };
     root.addEventListener('click',h); return ()=>root.removeEventListener('click',h);
