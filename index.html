@@ -1091,6 +1091,7 @@ function applyLang(){
 /* ---------- render ---------- */
 let renderLater=false;
 function render(){
+  try{ sessionStorage.setItem('zv:tab',tab); sessionStorage.setItem('zv:main',lastMain); }catch(e){}
   const ae=document.activeElement;
   if(ae && ae.matches && ae.matches('#view input')){ renderLater=true; return; }
   renderLater=false;
@@ -3130,6 +3131,11 @@ $('#view').addEventListener('focusout',()=>{
 });
 
 try{ if(location.hash&&location.hash!=='#') location.replace('#'); }catch(e){}
+try{ const MAINT=['home','list','groc','bills','budget'], SUBR=['udhaar','goals','zakat','cats','person'];
+  const st=sessionStorage.getItem('zv:tab'), sm=sessionStorage.getItem('zv:main');
+  if(MAINT.includes(sm)) lastMain=sm;
+  if(MAINT.includes(st)) tab=st;
+  else if(SUBR.includes(st)){ tab=st==='person'?'udhaar':st; navStack.push(tab); location.hash=tab; } }catch(e){}
 applyTheme();
 applyLang();
 render();
