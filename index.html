@@ -1808,9 +1808,7 @@ function openLang(){
     <div class="panel" style="padding:4px 14px">
       ${gmAllowed()?`<div class="row" style="padding:10px 0"><div class="mid"><b>${t('gmLbl')}</b><small>${t('gmDesc')}</small></div></div>
       <div class="pinrow" style="margin-bottom:10px"><button class="btn pri" data-gmon style="padding:10px">${settings.gmOn?t('gmOnLbl')+' · '+t('gmCheckBtn'):t('gmOnBtn')}</button>${settings.gmOn?`<button class="btn ghost" data-gmoff style="padding:10px">${t('gmOffBtn')}</button>`:''}</div>`:''}
-      <div class="row" style="padding:10px 0;${gmAllowed()?'border-top:1px solid var(--line)':''}"><div class="mid"><b>${t('calLbl')}</b><small>${t('calDesc')}</small></div></div>
-      <div class="pinrow" style="margin-bottom:10px"><button class="btn ghost" data-calsync style="padding:10px" ${calBusy?'disabled':''}>${calBusy?t('calBusy'):settings.calSynced?t('calOk',settings.calCount||settings.bills.length):t('calBtn')}</button></div>
-      <div class="row" style="padding:10px 0;border-top:1px solid var(--line)"><div class="mid"><b>${t('nLbl')}</b><small>${t('nDesc')}</small></div></div>
+      <div class="row" style="padding:10px 0;${gmAllowed()?'border-top:1px solid var(--line)':''}"><div class="mid"><b>${t('nLbl')}</b><small>${t('nDesc')}</small></div></div>
       <div class="pinrow" style="margin-bottom:12px">${settings.notifOn&&('Notification' in window)&&Notification.permission==='granted'?`<button class="btn pri" data-ntest style="padding:10px">${t('nOnTest')}</button><button class="btn ghost" data-noff style="padding:10px">${t('gmOffBtn')}</button>`:`<button class="btn ghost" data-notif style="padding:10px">${t('nBtn')}</button>`}</div>
     </div>`:''}
     ${famSectionHTML()}
@@ -2383,6 +2381,7 @@ let calBusy=false;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function gCall(url,tok,opts){ for(let k=0;k<4;k++){ try{ return await gFetch(url,tok,opts); }catch(e){ if((e.code===403||e.code===429)&&/rate|quota|limit/i.test(String(e.message||''))&&k<3){ await sleep(1500*(k+1)); continue; } throw e; } } }
 async function calSync(){
+  return; /* Google Calendar sync removed (scope not used) */
   if(calBusy) return; calBusy=true; render();
   try{
     const tok=await gTokEnsure([GS_CAL],true);
